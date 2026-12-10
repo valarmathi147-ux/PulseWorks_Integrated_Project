@@ -26,6 +26,7 @@ import Users from "./pages/Users";
 import Analytics from "./pages/Analytics";
 import SettingsPage from "./pages/Settings";
 import api from "./services/api";
+import supabase from "./services/supabase";
 
 function LayoutShell({ children }) {
   const nav = useNavigate();
@@ -39,9 +40,15 @@ function LayoutShell({ children }) {
   ];
 
   async function logout() {
-    try { await api.post("/auth/logout"); } catch (err) { console.error(err); }
-    localStorage.removeItem("pulseworks_user");
-    nav("/login", { replace: true });
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } catch (err) {
+      console.error("Could not sign out:", err);
+    } finally {
+      localStorage.removeItem("pulseworks_user");
+      nav("/login", { replace: true });
+    }
   }
 
   return (
@@ -84,7 +91,10 @@ function WorkspacePage({ children }) {
   useEffect(() => {
     api.get("/auth/me")
       .then(({ data }) => localStorage.setItem("pulseworks_user", JSON.stringify(data.user)))
-      .catch(() => nav("/login", { replace: true }))
+      .catch(() => {
+        supabase.auth.signOut();
+        nav("/login", { replace: true });
+      })
       .finally(() => setChecking(false));
   }, [nav]);
   if (checking) return <div style={{ padding: 32 }}>Checking session...</div>;

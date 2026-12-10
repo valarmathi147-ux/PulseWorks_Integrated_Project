@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { getErrorMessage } from "../services/api";
+import supabase from "../services/supabase";
 import {
   LoginPage,
   LoginCard,
@@ -22,10 +23,15 @@ export default function Login() {
   async function submit(event) {
     event.preventDefault(); setError("");
     try {
-      const { data } = await api.post("/auth/login", { email, password });
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) throw signInError;
+      const { data } = await api.get("/auth/me");
       localStorage.setItem("pulseworks_user", JSON.stringify(data.user));
       nav("/dashboard", { replace: true });
-    } catch (err) { setError(getErrorMessage(err)); }
+    } catch (err) {
+      await supabase.auth.signOut();
+      setError(getErrorMessage(err));
+    }
   }
 
   return (
